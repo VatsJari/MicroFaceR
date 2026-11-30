@@ -21,49 +21,57 @@
 #' }
 QuickLoad <- function(include_optional = TRUE) {
 
-  # Essential packages (always needed)
   essential_packages <- c(
-    "ggplot2",      # All visualizations
-    "mclust",       # GMM clustering
-    "uwot",         # UMAP
-    "Rtsne",        # t-SNE
-    "readr"         # Data loading
+    "ggplot2", "mclust", "uwot", "Rtsne", "readr"
   )
 
-  # Visualization helpers (load if available)
   viz_packages <- c(
-    "ggrepel",      # Label repel
-    "patchwork",    # Multi-panel plots
-    "RColorBrewer", # Color palettes
-    "viridisLite"   # Viridis scales
+    "ggrepel", "patchwork", "RColorBrewer", "viridisLite"
   )
 
-  # Optional packages for advanced features
   optional_packages <- c(
-    "dplyr",        # Data manipulation (enrichment)
-    "tidyr",        # Data reshaping (enrichment)
-    "rstatix",      # Statistical tests (effect sizes)
-    "kernlab",      # Spectral clustering
-    "RANN",         # Fast nearest neighbors (spectral)
-    "irlba",        # Fast eigen decomposition (spectral)
-    "Matrix",       # Sparse matrices (spectral)
-    "cluster"       # Clustering metrics (QC)
+    "dplyr", "tidyr", "rstatix", "kernlab", "RANN",
+    "irlba", "Matrix", "cluster"
   )
 
-  # Function to check and load packages
+  # Safe loader: never tries to unload a namespace that's imported elsewhere
   load_pkg <- function(pkg, type = "essential") {
-    if (requireNamespace(pkg, quietly = TRUE)) {
-      library(pkg, character.only = TRUE)
+    # Already attached? Nothing to do.
+    if (paste0("package:", pkg) %in% search()) {
       return(TRUE)
+    }
+    # Namespace available? Attach it. library() will NOT try to unload
+    # an existing namespace because we checked it isn't attached.
+    if (requireNamespace(pkg, quietly = TRUE)) {
+      ok <- tryCatch({
+        suppressPackageStartupMessages(
+          library(pkg, character.only = TRUE, quietly = TRUE)
+        )
+        TRUE
+      }, error = function(e) {
+        # Fallback: if attach fails (e.g. version conflict), try unload+reload
+        tryCatch({
+          unloadNamespace(pkg)
+          suppressPackageStartupMessages(
+            library(pkg, character.only = TRUE, quietly = TRUE)
+          )
+          TRUE
+        }, error = function(e2) {
+          warning(sprintf("Could not load '%s': %s", pkg, conditionMessage(e2)))
+          FALSE
+        })
+      })
+      return(ok)
     } else {
       if (type == "essential") {
-        warning(sprintf("Essential package '%s' not installed. Install with: install.packages('%s')",
-                        pkg, pkg))
-        return(FALSE)
+        warning(sprintf(
+          "Essential package '%s' not installed. Install with: install.packages('%s')",
+          pkg, pkg))
       } else {
-        message(sprintf("Optional package '%s' not available. Some features may be limited.", pkg))
-        return(FALSE)
+        message(sprintf(
+          "Optional package '%s' not available. Some features may be limited.", pkg))
       }
+      return(FALSE)
     }
   }
 
@@ -71,21 +79,23 @@ QuickLoad <- function(include_optional = TRUE) {
   message("MicroFaceR - Loading Packages")
   message(paste(rep("=", 60), collapse = ""))
 
-  # Load essential packages
   message("\n[Essential Packages]")
   essential_status <- sapply(essential_packages, load_pkg, type = "essential")
 
-  # Load visualization helpers (non-essential but recommended)
+  # Ensure ggplot2 is attached before viz helpers that import it
+  if (!("package:ggplot2" %in% search()) && requireNamespace("ggplot2", quietly = TRUE)) {
+    suppressPackageStartupMessages(library(ggplot2, character.only = TRUE, quietly = TRUE))
+    essential_status["ggplot2"] <- TRUE
+  }
+
   message("\n[Visualization Helpers]")
   viz_status <- sapply(viz_packages, load_pkg, type = "optional")
 
-  # Load optional packages if requested
   if (include_optional) {
     message("\n[Optional Packages (Advanced Features)]")
     optional_status <- sapply(optional_packages, load_pkg, type = "optional")
   }
 
-  # Summary
   message("\n", paste(rep("=", 60), collapse = ""))
   message("Loading Complete!")
   message(paste(rep("=", 60), collapse = ""))
@@ -95,7 +105,6 @@ QuickLoad <- function(include_optional = TRUE) {
     message(sprintf("  Optional: %d/%d loaded", sum(optional_status), length(optional_packages)))
   }
 
-  # Provide installation instructions for missing essential packages
   if (any(!essential_status)) {
     missing <- essential_packages[!essential_status]
     message("\nTo install missing essential packages, run:")
@@ -104,7 +113,6 @@ QuickLoad <- function(include_optional = TRUE) {
 
   return(invisible(TRUE))
 }
-
 #' Load All Packages with Installation Option
 #'
 #' @description Load all required packages for MicroFaceR, with option to
