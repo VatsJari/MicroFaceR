@@ -71,52 +71,81 @@ ClusterCells <- function(microface_obj,
   # Step 1: Extract and prepare data
   if (verbose) cat("\n[1/5] Preparing data for clustering...\n")
 
-  raw_data <- .extract_clustering_data(microface_obj, use, n_pcs, NULL, verbose)
+  extracted <- .extract_clustering_data(microface_obj, use, n_pcs, NULL, verbose)
+  raw_data <- extracted$data
+
+  # .extract_clustering_data() drops cells carrying NA/Inf. Those cells must be
+  # dropped from the object as well. Otherwise metadata, data, assay and the
+  # embeddings keep their original length while the cluster labels come back
+  # shorter, and every label is silently offset against the cell it describes.
+  if (any(!extracted$valid_rows)) {
+    if (verbose) {
+      cat(sprintf("  Dropping %d cell(s) with NA/Inf from the object so every slot stays aligned\n",
+                  sum(!extracted$valid_rows)))
+    }
+    microface_obj <- .subset_cells(microface_obj, which(extracted$valid_rows))
+  }
 
   if (verbose) {
-    cat(sprintf("  Data dimensions: %d cells × %d features\n",
+    cat(sprintf("  Data dimensions: %d cells x %d features\n",
                 nrow(raw_data), ncol(raw_data)))
   }
 
-  # Step 2: For GMM with PCA, determine optimal number of PCs
+  # Step 2: For GMM with PCA, determine how many PCs to cluster on
   if (method == "gmm" && use == "pca") {
-    if (verbose) cat("\n[2/5] Determining optimal number of PCs...\n")
+    if (verbose) cat("\n[2/5] Determining number of PCs...\n")
 
-    # Compute PCA if not already done with variance explained
-    pca_result <- prcomp(raw_data, center = TRUE, scale. = TRUE)
+    # The variance decomposition is read from the PCA that ApplyPCA() already
+    # computed and stored.
+    #
+    # A second prcomp() must NOT be run here. The previous implementation
+    # z-scored the PCA embeddings in .extract_clustering_data() and then ran
+    # prcomp(scale. = TRUE) on the result. Two things go wrong. Scaling destroys
+    # the variance ordering that makes PCs meaningful, so noise in PC30 is given
+    # the same weight as signal in PC1. And the correlation matrix of
+    # uncorrelated unit-variance columns is close to the identity, so every
+    # eigenvalue comes out roughly equal and var_threshold selects an arbitrary
+    # fraction of a meaningless rotation instead of a real variance cut.
+    variance_explained <- microface_obj$reductions$pca$variance_explained
+    cum_variance <- microface_obj$reductions$pca$cumulative_variance
 
-    # Calculate variance explained
-    variance_explained <- pca_result$sdev^2 / sum(pca_result$sdev^2)
-    cum_variance <- cumsum(variance_explained)
+    if (is.null(variance_explained) || is.null(cum_variance)) {
+      stop("The stored PCA carries no variance decomposition. Re-run ApplyPCA().")
+    }
 
-    # Determine number of PCs based on threshold or manual input
+    # raw_data holds the first ncol(raw_data) PCs, so truncate to match.
+    n_available <- ncol(raw_data)
+    variance_explained <- variance_explained[seq_len(n_available)]
+    cum_variance <- cum_variance[seq_len(n_available)]
+
     if (is.null(n_pcs)) {
       optimal_n_pcs <- which(cum_variance >= var_threshold)[1]
       if (is.na(optimal_n_pcs)) {
-        optimal_n_pcs <- ncol(raw_data)
+        optimal_n_pcs <- n_available
       }
       if (verbose) {
         cat(sprintf("  Using %d PCs (explains %.1f%% of variance)\n",
                     optimal_n_pcs, cum_variance[optimal_n_pcs] * 100))
       }
     } else {
-      optimal_n_pcs <- min(n_pcs, ncol(raw_data))
+      optimal_n_pcs <- min(n_pcs, n_available)
       if (verbose) {
         cat(sprintf("  Using specified %d PCs (explains %.1f%% of variance)\n",
                     optimal_n_pcs, cum_variance[optimal_n_pcs] * 100))
       }
     }
 
-    # Extract the selected PCs
-    clustering_data <- pca_result$x[, 1:optimal_n_pcs, drop = FALSE]
+    # Cluster on the stored PC embeddings themselves, unscaled.
+    clustering_data <- raw_data[, seq_len(optimal_n_pcs), drop = FALSE]
 
     # Store PCA info
     pca_info <- list(
       n_pcs = optimal_n_pcs,
       var_threshold = var_threshold,
-      variance_explained = variance_explained[1:optimal_n_pcs],
+      variance_explained = variance_explained[seq_len(optimal_n_pcs)],
       cumulative_variance = cum_variance[optimal_n_pcs],
-      rotation = pca_result$rotation[, 1:optimal_n_pcs, drop = FALSE]
+      loadings = microface_obj$reductions$pca$loadings,
+      source = "ApplyPCA embeddings, unscaled; no second PCA"
     )
 
   } else if (method == "gmm" && use != "pca") {
@@ -296,7 +325,7 @@ ClusterCells <- function(microface_obj,
 
     if (verbose) {
       cat("\n", paste(rep("=", 60), collapse = ""), "\n")
-      cat("✓ GMM CLUSTERING COMPLETE!\n")
+      cat("GMM CLUSTERING COMPLETE\n")
       cat(paste(rep("=", 60), collapse = ""), "\n")
       cat(sprintf("\nFinal results:\n"))
       cat(sprintf("  Cells after filtering: %d\n", length(cluster_labels_filt)))
@@ -358,7 +387,7 @@ ClusterCells <- function(microface_obj,
 
     if (verbose) {
       cat("\n", paste(rep("=", 60), collapse = ""), "\n")
-      cat("✓ K-MEANS CLUSTERING COMPLETE!\n")
+      cat("K-MEANS CLUSTERING COMPLETE\n")
       cat(paste(rep("=", 60), collapse = ""), "\n")
       cat(sprintf("\nFinal results:\n"))
       cat(sprintf("  Number of clusters: %d\n", n_clusters))
@@ -366,6 +395,9 @@ ClusterCells <- function(microface_obj,
       print(table(cluster_labels))
     }
   }
+
+  # Cluster labels, metadata and every other per-cell slot must agree in length.
+  .validate_alignment(microface_obj, context = "ClusterCells", strict = TRUE)
 
   return(microface_obj)
 }
@@ -431,23 +463,34 @@ ClusterCells <- function(microface_obj,
     }
     data <- as.matrix(custom_data)
 
-    if (verbose) cat(sprintf("  Using custom data: %d cells × %d features\n",
+    if (verbose) cat(sprintf("  Using custom data: %d cells x %d features\n",
                              nrow(data), ncol(data)))
   } else {
     stop("use must be 'pca', 'features', or 'custom'")
   }
 
-  # Scale the data
-  data <- scale(data, center = TRUE, scale = TRUE)
+  # Scale raw features onto a common scale, but never scale PCA embeddings.
+  #
+  # PCs are already centred, and their variances are exactly the information
+  # that orders them. z-scoring them gives the last, noise-dominated PC the same
+  # weight as the first, which is the defect that made clustering on "pca"
+  # effectively cluster on noise.
+  if (use != "pca") {
+    data <- scale(data, center = TRUE, scale = TRUE)
+  } else if (verbose) {
+    cat("  PCA embeddings used unscaled (scaling would flatten the variance ordering)\n")
+  }
 
-  # Check for NA/Inf
+  # Check for NA/Inf. valid_rows is returned alongside the data so that the
+  # caller can drop exactly the same cells from the object; dropping them here
+  # alone leaves the object and the cluster labels in different index spaces.
   valid_rows <- complete.cases(data) & rowSums(is.infinite(data)) == 0
   if (sum(!valid_rows) > 0) {
     if (verbose) cat(sprintf("  Removed %d cells with NA/Inf\n", sum(!valid_rows)))
-    data <- data[valid_rows, ]
+    data <- data[valid_rows, , drop = FALSE]
   }
 
-  return(data)
+  return(list(data = data, valid_rows = valid_rows))
 }
 
 #' Helper function to subset cells in MicroFaceR object
@@ -497,6 +540,30 @@ ClusterCells <- function(microface_obj,
       microface_obj$reductions$tsne$embeddings <- microface_obj$reductions$tsne$embeddings[keep_idx, , drop = FALSE]
     }
   }
+
+  # Cluster assignments are per-cell too. Before this was handled, subsetting an
+  # object that already carried clusters (a re-run, or low-confidence filtering)
+  # left the cluster vectors at the old length while every other slot shrank.
+  if (!is.null(microface_obj$clusters$gmm$clusters)) {
+    microface_obj$clusters$gmm$clusters <-
+      microface_obj$clusters$gmm$clusters[keep_idx]
+  }
+  if (!is.null(microface_obj$clusters$gmm$uncertainty)) {
+    microface_obj$clusters$gmm$uncertainty <-
+      microface_obj$clusters$gmm$uncertainty[keep_idx]
+  }
+  if (!is.null(microface_obj$clusters$gmm$z)) {
+    microface_obj$clusters$gmm$z <-
+      microface_obj$clusters$gmm$z[keep_idx, , drop = FALSE]
+  }
+  if (!is.null(microface_obj$clusters$kmeans$clusters)) {
+    microface_obj$clusters$kmeans$clusters <-
+      microface_obj$clusters$kmeans$clusters[keep_idx]
+  }
+
+  # Subsetting touches every per-cell slot; a slot missed here is a silent
+  # desynchronisation, so check before handing the object back.
+  .validate_alignment(microface_obj, context = ".subset_cells", strict = TRUE)
 
   return(microface_obj)
 }

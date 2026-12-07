@@ -2,29 +2,19 @@
 % Please edit documentation in R/LoadPackages.R
 \name{QuickLoad}
 \alias{QuickLoad}
-\title{Quick Load of Required Packages for MicroFaceR}
+\title{Report which MicroFaceR dependencies are available}
 \usage{
 QuickLoad(include_optional = TRUE)
 }
 \arguments{
-\item{include_optional}{Logical. Also load optional packages for advanced features?
-Default: FALSE (loads only essential packages for speed)}
+\item{include_optional}{Logical. Also check optional packages? Default: TRUE}
 }
 \value{
-Invisibly returns TRUE if all packages loaded successfully
+Invisibly, the data frame returned by
+  \code{\link{CheckMicroFaceDependencies}}.
 }
 \description{
-Fast loading of all packages required for MicroFaceR analysis.
-This function loads only the essential packages needed for the main workflow.
-For optional features (spectral clustering, advanced statistics), packages
-will be loaded automatically when needed.
-}
-\examples{
-\dontrun{
-# Load essential packages only (recommended for most users)
-QuickLoad()
-
-# Load all packages including optional ones
-QuickLoad(include_optional = TRUE)
-}
+Kept for backward compatibility. Calls
+\code{\link{CheckMicroFaceDependencies}}, which checks and reports but does
+not attach packages. See that function for why.
 }

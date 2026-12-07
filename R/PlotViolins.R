@@ -1,3 +1,41 @@
+# Internal: pairwise tests with the p-value adjustment actually applied.
+#
+# ggsignif::geom_signif(test = ..., test.args = list(p.adjust.method = ...))
+# does NOT adjust anything. It runs each comparison independently and prints the
+# raw p-value; p.adjust.method is forwarded to wilcox.test(), which has no such
+# argument and silently ignores it. So a plot asking for "fdr" displayed
+# unadjusted p-values. The tests are therefore computed here, adjusted across
+# the full family of comparisons, and handed to geom_signif as fixed
+# annotations.
+.pairwise_adjusted_labels <- function(df, pairs, test, p_adjust, label) {
+  test_fun <- switch(test,
+                     "wilcox.test" = stats::wilcox.test,
+                     "t.test"      = stats::t.test,
+                     stats::wilcox.test)
+
+  raw_p <- vapply(pairs, function(pr) {
+    sub <- df[df$x_val %in% pr, , drop = FALSE]
+    sub$x_val <- factor(sub$x_val, levels = pr)
+    if (length(unique(sub$x_val[!is.na(sub$y_val)])) < 2) return(NA_real_)
+    tryCatch(test_fun(sub$y_val ~ sub$x_val)$p.value,
+             error = function(e) NA_real_)
+  }, numeric(1))
+
+  adj_p <- stats::p.adjust(raw_p, method = p_adjust)
+
+  if (identical(label, "p.signif")) {
+    out <- rep("ns", length(adj_p))
+    out[!is.na(adj_p) & adj_p <= 0.05]  <- "*"
+    out[!is.na(adj_p) & adj_p <= 0.01]  <- "**"
+    out[!is.na(adj_p) & adj_p <= 0.001] <- "***"
+    out[!is.na(adj_p) & adj_p <= 1e-4]  <- "****"
+    out
+  } else {
+    ifelse(is.na(adj_p), "ns",
+           format.pval(adj_p, digits = 2, eps = 1e-16))
+  }
+}
+
 #' Plot Violin + Box Plots of Any Feature by Metadata Group
 #'
 #' @description Creates violin plots with overlaid boxplots, where the x-axis
@@ -162,11 +200,9 @@ PlotViolins <- function(microface_obj,
       return(ggsignif::geom_signif(
         data = df,
         comparisons = pairs,
-        map_signif_level = (label == "p.signif"),
-        test = test,
-        test.args = list(p.adjust.method = p_adjust),
+        annotations = .pairwise_adjusted_labels(df, pairs, test, p_adjust, label),
         textsize = size,
-        step_incr = 0.08,
+        step_increase = 0.08,
         tip_length = 0.01,
         vjust = 0.3
       ))
@@ -248,7 +284,7 @@ PlotViolins <- function(microface_obj,
       )
     }
 
-    # Mean ± SD (own data, real facet column present)
+    # Mean +/- SD (own data, real facet column present)
     if (add_stats && !is.null(sum_df)) {
       if (!is.null(split_by)) {
         p <- p + ggplot2::geom_errorbar(
@@ -439,9 +475,8 @@ PlotViolins <- function(microface_obj,
           return(ggsignif::geom_signif(
             data = sub_df,
             comparisons = pairs,
-            map_signif_level = (sig_label == "p.signif"),
-            test = sig_test,
-            test.args = list(p.adjust.method = sig_p_adjust),
+            annotations = .pairwise_adjusted_labels(sub_df, pairs, sig_test,
+                                                    sig_p_adjust, sig_label),
             textsize = sig_size,
             step_increase = 0.08,
             tip_length = 0.01,

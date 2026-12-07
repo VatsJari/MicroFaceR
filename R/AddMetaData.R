@@ -165,22 +165,61 @@ AddMetaData <- function(microface_obj, metadata, by = NULL, verbose = TRUE) {
       }
     }
 
-    # Perform merge
+    # ---------- Order-preserving index join ----------
+    #
+    # base::merge() must NOT be used here. It reorders its output (sort = TRUE by
+    # default, and sort = FALSE carries no documented order guarantee), while
+    # object$data, object$assay, the embeddings and the cluster assignments are
+    # left untouched. The result is a silent row-for-row misalignment between the
+    # metadata and every other slot, and the row-count check does not catch it
+    # because the number of rows is unchanged. Matching by position cannot
+    # reorder, so the alignment is preserved by construction.
     original_rows <- nrow(microface_obj$object$metadata)
-    microface_obj$object$metadata <- merge(
-      microface_obj$object$metadata,
-      metadata_df,
-      by = by,
-      all.x = TRUE
-    )
 
+    # Coerce both keys to character so that factor/character/numeric mixtures
+    # match the way merge() used to, without depending on column type.
+    key_obj <- as.character(microface_obj$object$metadata[[by]])
+    key_new <- as.character(metadata_df[[by]])
+
+    if (anyDuplicated(key_new)) {
+      dup_keys <- unique(key_new[duplicated(key_new)])
+      stop(sprintf(
+        paste0("Column '%s' holds %d duplicated value(s) in the new metadata (e.g. %s). ",
+               "A one-to-many join would silently change the number of cells. ",
+               "Supply exactly one row per '%s' value."),
+        by, length(dup_keys),
+        paste(dup_keys[seq_len(min(3L, length(dup_keys)))], collapse = ", "),
+        by
+      ))
+    }
+
+    idx <- match(key_obj, key_new)
+
+    n_unmatched <- sum(is.na(idx))
+    if (n_unmatched > 0) {
+      warning(sprintf(
+        "%d of %d cells have no matching '%s' value in the new metadata. The added columns are NA for those cells.",
+        n_unmatched, length(idx), by
+      ))
+    }
+
+    new_cols <- setdiff(colnames(metadata_df), by)
+    for (col in new_cols) {
+      microface_obj$object$metadata[[col]] <- metadata_df[[col]][idx]
+    }
+
+    # Invariant: an index join cannot change the number of rows. If this ever
+    # fires, something upstream replaced the metadata slot.
     if (nrow(microface_obj$object$metadata) != original_rows) {
-      warning("Merge changed the number of rows. Some cells may have been added or removed.")
+      stop(sprintf(
+        "Internal error: metadata row count changed from %d to %d during the join.",
+        original_rows, nrow(microface_obj$object$metadata)
+      ))
     }
 
     log_msg(sprintf(
-      "Merged metadata by column '%s'. Added %d new columns.",
-      by, ncol(metadata_df) - 1
+      "Joined metadata on column '%s' (order preserved). Added %d new column(s); %d cell(s) unmatched.",
+      by, length(new_cols), n_unmatched
     ))
   }
 
@@ -195,8 +234,11 @@ AddMetaData <- function(microface_obj, metadata, by = NULL, verbose = TRUE) {
   # ---------- Show added columns ----------
   if (verbose) {
     log_msg("Metadata columns now available:")
-    print(head(colnames(microface_obj$object$metadata), 20))
+    print(utils::head(colnames(microface_obj$object$metadata), 20))
   }
+
+  # Every per-cell slot must still hold the same number of rows.
+  .validate_alignment(microface_obj, context = "AddMetaData", strict = TRUE)
 
   return(microface_obj)
 }

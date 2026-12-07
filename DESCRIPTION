@@ -1,8 +1,14 @@
 Package: MicroFaceR
 Title: Single-Cell Morphology Analysis for Microglia
-Version: 1.0.0
-Authors@R: person("Your", "Name", email="your.email@example.com", role=c("aut", "cre"))
-Description: Comprehensive toolkit for analyzing single-cell morphology data from CellProfiler outputs. Includes dimensionality reduction (PCA, UMAP, t-SNE), clustering (GMM, K-means, Spectral), visualization, and morphological feature enrichment analysis.
+Version: 1.1.0
+Authors@R: person(given = "Vatsal",
+                  family = "Jariwala",
+                  email = "EMAIL-NOT-SET@change.me",
+                  role = c("aut", "cre"))
+Description: Comprehensive toolkit for analyzing single-cell morphology data
+    from CellProfiler outputs. Includes dimensionality reduction (PCA, UMAP,
+    t-SNE), clustering (GMM, K-means), visualization, and morphological feature
+    enrichment analysis.
 License: GPL-3
 Encoding: UTF-8
 Depends: R (>= 4.0)
@@ -15,8 +21,22 @@ Imports:
     ggrepel (>= 0.9.0),
     patchwork (>= 1.1.0),
     RColorBrewer (>= 1.1),
-    viridisLite (>= 0.4.0)
+    viridisLite (>= 0.4.0),
+    matrixStats (>= 0.60.0),
+    scales (>= 1.1.0),
+    grid,
+    stats,
+    tools,
+    utils
 Suggests:
+    cluster,
+    MASS,
+    pheatmap,
+    ggsignif,
+    readxl,
+    png,
+    jpeg,
+    tiff,
     dplyr,
     tidyr,
     rstatix,
@@ -24,8 +44,9 @@ Suggests:
     RANN,
     irlba,
     Matrix,
-    cluster,
+    testthat (>= 3.0.0),
     knitr,
     rmarkdown
 VignetteBuilder: knitr
+Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.0

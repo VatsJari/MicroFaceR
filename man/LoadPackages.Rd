@@ -2,30 +2,26 @@
 % Please edit documentation in R/LoadPackages.R
 \name{LoadPackages}
 \alias{LoadPackages}
-\title{Load All Packages with Installation Option}
+\title{Report which MicroFaceR dependencies are available}
 \usage{
 LoadPackages(install_missing = FALSE, include_optional = FALSE)
 }
 \arguments{
-\item{install_missing}{Logical. Automatically install missing packages?
-Default: FALSE}
+\item{install_missing}{Ignored, with a message. Run the printed
+\code{install.packages()} call yourself.}
 
-\item{include_optional}{Logical. Also load optional packages? Default: FALSE}
+\item{include_optional}{Logical. Also check optional packages? Default: FALSE}
 }
 \value{
-Invisibly returns TRUE if all required packages loaded successfully
+Invisibly, the data frame returned by
+  \code{\link{CheckMicroFaceDependencies}}.
 }
 \description{
-Load all required packages for MicroFaceR, with option to
-automatically install missing packages. This is slower than QuickLoad()
-but ensures all dependencies are available.
+Kept for backward compatibility. Calls
+\code{\link{CheckMicroFaceDependencies}}.
 }
-\examples{
-\dontrun{
-# Load essential packages, prompt to install missing ones
-LoadPackages()
-
-# Auto-install missing packages
-LoadPackages(install_missing = TRUE)
-}
+\details{
+\code{install_missing} is accepted but ignored. Package code must
+not install into a user's library; the missing packages are listed instead,
+with the \code{install.packages()} call to run.
 }

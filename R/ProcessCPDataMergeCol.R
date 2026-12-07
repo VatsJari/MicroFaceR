@@ -14,7 +14,7 @@
 #' @param keep_coordinates Keep X/Y coordinates in metadata? Default: TRUE
 #' @param coordinate_cols Spatial coordinate column names (default: c("Center_X_soma.1", "Center_Y_soma.1"))
 #' @param compute_features Compute derived morphological features? Default: TRUE
-#' @param scale_bar Conversion factor from pixels to microns (µm/pixel). Default: NULL
+#' @param scale_bar Conversion factor from pixels to microns (um/pixel). Default: NULL
 #' @param verbose Print progress messages? Default: TRUE
 #' @param suffix_soma Suffix to add to soma column names
 #' @param suffix_cell Suffix to add to cell column names
@@ -73,7 +73,7 @@ ProcessCPDataMergeCol <- function(soma_file,
   )
 
   if (!is.null(scale_bar)) {
-    log_msg(sprintf("Scale bar provided: 1 pixel = %.4f µm", scale_bar))
+    log_msg(sprintf("Scale bar provided: 1 pixel = %.4f um", scale_bar))
     log_msg("  Length measurements will be multiplied by scale_bar")
     log_msg("  Area measurements will be multiplied by scale_bar^2")
     log_msg("  Coordinate columns will NOT be scaled (they remain in pixels)")
@@ -114,7 +114,7 @@ ProcessCPDataMergeCol <- function(soma_file,
   })
 
   # ==========================================================================
-  # STEP 2: VALIDATE MERGE COLUMNS (case‑insensitive matching)
+  # STEP 2: VALIDATE MERGE COLUMNS (case-insensitive matching)
   # ==========================================================================
   log_msg("Step 2/8: Validating merge columns...")
 
@@ -144,7 +144,7 @@ ProcessCPDataMergeCol <- function(soma_file,
   }
 
   # ==========================================================================
-  # STEP 3: RENAME COLUMNS – ADD SUFFIX TO ALL COLUMNS
+  # STEP 3: RENAME COLUMNS - ADD SUFFIX TO ALL COLUMNS
   # ==========================================================================
   log_msg("Step 3/8: Adding suffixes to all columns...")
 
@@ -339,7 +339,7 @@ ProcessCPDataMergeCol <- function(soma_file,
       h_col <- height_cols[which(h_suffixes == suffix)[1]]
       img_width <- unique(result$merged_data[[w_col]])[1]
       img_height <- unique(result$merged_data[[h_col]])[1]
-      log_msg(sprintf("  Detected image dimensions: %d × %d pixels", img_width, img_height))
+      log_msg(sprintf("  Detected image dimensions: %d x %d pixels", img_width, img_height))
     }
   }
 
@@ -376,7 +376,7 @@ ProcessCPDataMergeCol <- function(soma_file,
       for (col in length_cols) {
         result$filtered_data[[col]] <- result$filtered_data[[col]] * scale_bar
       }
-      log_msg(sprintf("  Scaled %d length/distance columns (× %.4f)",
+      log_msg(sprintf("  Scaled %d length/distance columns (x %.4f)",
                       length(length_cols), scale_bar))
     }
 
@@ -385,7 +385,7 @@ ProcessCPDataMergeCol <- function(soma_file,
       for (col in area_cols) {
         result$filtered_data[[col]] <- result$filtered_data[[col]] * scale_area
       }
-      log_msg(sprintf("  Scaled %d area columns (× %.6f)",
+      log_msg(sprintf("  Scaled %d area columns (x %.6f)",
                       length(area_cols), scale_area))
     }
 
@@ -514,11 +514,11 @@ ProcessCPDataMergeCol <- function(soma_file,
   log_msg(sprintf("  Metadata columns: %d", ncol(result$object$metadata)))
   log_msg(sprintf("  Feature columns: %d", ncol(result$object$data)))
   if (!is.null(scale_bar)) {
-    log_msg(sprintf("  Scale bar applied: 1 pixel = %.4f µm", scale_bar))
+    log_msg(sprintf("  Scale bar applied: 1 pixel = %.4f um", scale_bar))
     log_msg("  Coordinates remain in pixels (not scaled)")
   }
   if (!is.null(result$images$width) && !is.null(result$images$height)) {
-    log_msg(sprintf("  Image dimensions: %d × %d pixels", result$images$width, result$images$height))
+    log_msg(sprintf("  Image dimensions: %d x %d pixels", result$images$width, result$images$height))
   }
 
   class(result) <- c("MicroFaceR", "list")

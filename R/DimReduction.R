@@ -219,7 +219,7 @@ ApplyPCA <- function(microface_obj,
     log_msg(sprintf("  Reducing n_pcs to %d (max possible given data dimensions)", n_pcs))
   }
 
-  log_msg(sprintf("Performing PCA on %d cells × %d features", n_cells, n_features))
+  log_msg(sprintf("Performing PCA on %d cells x %d features", n_cells, n_features))
 
   # 3. PERFORM PCA ------------------------------------------------------------
   log_msg("Computing PCA...")
@@ -508,7 +508,7 @@ CleanAssayMatrix <- function(microface_obj,
   assay_data <- microface_obj$object$assay
   original_dims <- dim(assay_data)
 
-  log_msg(sprintf("Starting with %d cells × %d features", original_dims[1], original_dims[2]))
+  log_msg(sprintf("Starting with %d cells x %d features", original_dims[1], original_dims[2]))
 
   # 1. Handle infinite values
   if (remove_infinite) {
@@ -592,7 +592,7 @@ CleanAssayMatrix <- function(microface_obj,
   cells_removed <- original_dims[1] - final_dims[1]
   features_removed <- original_dims[2] - final_dims[2]
 
-  log_msg(sprintf("Cleaning complete: %d cells × %d features", final_dims[1], final_dims[2]))
+  log_msg(sprintf("Cleaning complete: %d cells x %d features", final_dims[1], final_dims[2]))
   log_msg(sprintf("  Cells removed: %d (%.1f%%)", cells_removed, cells_removed / original_dims[1] * 100))
   log_msg(sprintf("  Features removed: %d (%.1f%%)", features_removed, features_removed / original_dims[2] * 100))
 
@@ -689,14 +689,14 @@ ApplyUMAP <- function(microface_obj,
       stop("PCA not found. Run ApplyPCA() first or use reduction = 'features'")
     }
     input_data <- as.matrix(microface_obj$reductions$pca$embeddings)
-    log_msg(sprintf("Using PCA embeddings (%d cells × %d PCs) for UMAP",
+    log_msg(sprintf("Using PCA embeddings (%d cells x %d PCs) for UMAP",
                     nrow(input_data), ncol(input_data)))
   } else if (reduction == "features") {
     if (is.null(microface_obj$object$assay) || ncol(microface_obj$object$assay) == 0) {
       stop("No assay matrix found. Run ProcessCellprofilerData() first.")
     }
     input_data <- microface_obj$object$assay
-    log_msg(sprintf("Using feature matrix (%d cells × %d features) for UMAP",
+    log_msg(sprintf("Using feature matrix (%d cells x %d features) for UMAP",
                     nrow(input_data), ncol(input_data)))
   } else {
     stop("reduction must be either 'pca' or 'features'")
@@ -826,14 +826,14 @@ ApplyTSNE <- function(microface_obj,
       stop("PCA not found. Run ApplyPCA() first or use reduction = 'features'")
     }
     input_data <- as.matrix(microface_obj$reductions$pca$embeddings)
-    log_msg(sprintf("Using PCA embeddings (%d cells × %d PCs) for t-SNE",
+    log_msg(sprintf("Using PCA embeddings (%d cells x %d PCs) for t-SNE",
                     nrow(input_data), ncol(input_data)))
   } else if (reduction == "features") {
     if (is.null(microface_obj$object$assay) || ncol(microface_obj$object$assay) == 0) {
       stop("No assay matrix found. Run ProcessCellprofilerData() first.")
     }
     input_data <- microface_obj$object$assay
-    log_msg(sprintf("Using feature matrix (%d cells × %d features) for t-SNE",
+    log_msg(sprintf("Using feature matrix (%d cells x %d features) for t-SNE",
                     nrow(input_data), ncol(input_data)))
   } else {
     stop("reduction must be either 'pca' or 'features'")

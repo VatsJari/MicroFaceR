@@ -65,7 +65,7 @@ FindOptimalClusters <- function(microface_obj,
 
   clustering_data <- extract_clustering_data(microface_obj, use, n_pcs, custom_data, verbose)
 
-  if (verbose) cat(sprintf("Data dimensions: %d cells × %d features\n",
+  if (verbose) cat(sprintf("Data dimensions: %d cells x %d features\n",
                            nrow(clustering_data), ncol(clustering_data)))
 
   # Initialize results
@@ -77,6 +77,18 @@ FindOptimalClusters <- function(microface_obj,
     methods_to_run <- c("elbow", "silhouette", "gap", "bic")
   } else {
     methods_to_run <- methods
+  }
+
+  # Silhouette and gap statistic need the 'cluster' package, which is a
+  # suggested dependency. Drop them with a clear message rather than failing
+  # part-way through with a bare "there is no package called" error.
+  needs_cluster <- intersect(methods_to_run, c("silhouette", "gap"))
+  if (length(needs_cluster) > 0 && !requireNamespace("cluster", quietly = TRUE)) {
+    warning(sprintf(
+      "Package 'cluster' is not installed, so %s skipped. Install with: install.packages(\"cluster\")",
+      paste(needs_cluster, collapse = " and ")
+    ))
+    methods_to_run <- setdiff(methods_to_run, needs_cluster)
   }
 
   # Method 1: Elbow Method (K-means)
@@ -168,14 +180,30 @@ extract_clustering_data <- function(microface_obj, use, n_pcs, custom_data, verb
     }
     data <- as.matrix(custom_data)
 
-    if (verbose) cat(sprintf("Using custom data: %d cells × %d features\n",
+    if (verbose) cat(sprintf("Using custom data: %d cells x %d features\n",
                              nrow(data), ncol(data)))
   } else {
     stop("use must be 'pca', 'features', or 'custom'")
   }
 
-  # Scale the data
-  data <- scale(data, center = TRUE, scale = TRUE)
+  # Scale raw features, but never scale PCA embeddings. PCs are already centred
+  # and their variances carry the ordering that makes them meaningful; z-scoring
+  # them hands the last, noise-dominated PC the same weight as the first, so the
+  # k suggested below would be chosen on noise. This mirrors the same fix in
+  # .extract_clustering_data() in ClusterCells.R.
+  if (use != "pca") {
+    data <- scale(data, center = TRUE, scale = TRUE)
+  } else if (verbose) {
+    cat("PCA embeddings used unscaled\n")
+  }
+
+  # kmeans() and Mclust() both fail on NA/Inf. These diagnostics do not write
+  # labels back to the object, so dropping the rows here is safe.
+  valid_rows <- complete.cases(data) & rowSums(is.infinite(data)) == 0
+  if (sum(!valid_rows) > 0) {
+    if (verbose) cat(sprintf("Removed %d cells with NA/Inf\n", sum(!valid_rows)))
+    data <- data[valid_rows, , drop = FALSE]
+  }
 
   return(data)
 }
@@ -190,10 +218,16 @@ compute_elbow_method <- function(data, k_range, verbose) {
     return(km$tot.withinss)
   })
 
-  # Find elbow point using rate of change
+  # Find the elbow from the rate of change.
+  #
+  # wss falls as k grows, so diffs is negative and diffs_ratio compares each
+  # drop with the one before it. The elbow is where the curve FLATTENS, that is
+  # where a drop is small relative to the drop before it, so the ratio is at its
+  # MINIMUM. which.max() picked the opposite point: the k where the fall steepens
+  # most, which is the least elbow-like point on the curve.
   diffs <- diff(wss)
   diffs_ratio <- abs(diffs[-1] / diffs[-length(diffs)])
-  optimal_k <- k_range[which.max(diffs_ratio) + 1]
+  optimal_k <- k_range[which.min(diffs_ratio) + 1]
 
   return(list(
     k_values = k_range,

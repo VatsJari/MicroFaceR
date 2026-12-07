@@ -1,181 +1,139 @@
-#' Quick Load of Required Packages for MicroFaceR
+#' Report which MicroFaceR dependencies are available
 #'
-#' @description Fast loading of all packages required for MicroFaceR analysis.
-#' This function loads only the essential packages needed for the main workflow.
-#' For optional features (spectral clustering, advanced statistics), packages
-#' will be loaded automatically when needed.
+#' @description Checks that the packages MicroFaceR uses are installed and
+#' reports anything missing, together with the \code{install.packages()} call
+#' that would fix it.
 #'
-#' @param include_optional Logical. Also load optional packages for advanced features?
-#'   Default: FALSE (loads only essential packages for speed)
+#' @details This function does not attach or install anything.
 #'
-#' @return Invisibly returns TRUE if all packages loaded successfully
+#' Earlier versions called \code{library()} and \code{install.packages()} from
+#' inside the package. Package code must do neither: \code{library()} changes
+#' the caller's search path as a side effect, and \code{install.packages()}
+#' writes into the user's library without being asked. Both are
+#' \command{R CMD check} violations and neither is necessary, because every
+#' package MicroFaceR needs is declared in DESCRIPTION and reached through
+#' \code{::} from inside the namespace. Loading MicroFaceR is enough; nothing
+#' else has to be attached for its functions to work.
+#'
+#' If you want these packages on your own search path for interactive work, call
+#' \code{library()} yourself; if something is missing, run the
+#' \code{install.packages()} line this function prints.
+#'
+#' @param include_optional Logical. Also check the optional packages used by
+#'   specific plots and clustering diagnostics? Default: TRUE
+#' @param verbose Logical. Print the report? Default: TRUE
+#'
+#' @return Invisibly, a data frame with one row per package: \code{package},
+#'   \code{group} and \code{available}.
 #' @export
 #'
 #' @examples
 #' \dontrun{
-#' # Load essential packages only (recommended for most users)
 #' QuickLoad()
-#'
-#' # Load all packages including optional ones
-#' QuickLoad(include_optional = TRUE)
+#' CheckMicroFaceDependencies(include_optional = TRUE)
 #' }
-QuickLoad <- function(include_optional = TRUE) {
+CheckMicroFaceDependencies <- function(include_optional = TRUE, verbose = TRUE) {
 
-  essential_packages <- c(
-    "ggplot2", "mclust", "uwot", "Rtsne", "readr"
+  groups <- list(
+    essential = c("ggplot2", "mclust", "uwot", "Rtsne", "readr",
+                  "matrixStats", "scales"),
+    visualisation = c("ggrepel", "patchwork", "RColorBrewer", "viridisLite"),
+    optional = c("ggsignif", "MASS", "cluster", "pheatmap", "readxl",
+                 "png", "jpeg", "tiff", "dplyr", "tidyr", "rstatix",
+                 "kernlab", "RANN", "irlba", "Matrix")
   )
 
-  viz_packages <- c(
-    "ggrepel", "patchwork", "RColorBrewer", "viridisLite"
-  )
+  if (!include_optional) {
+    groups$optional <- character(0)
+  }
 
-  optional_packages <- c(
-    "dplyr", "tidyr", "rstatix", "kernlab", "RANN",
-    "irlba", "Matrix", "cluster"
-  )
+  report <- do.call(rbind, lapply(names(groups), function(g) {
+    pkgs <- groups[[g]]
+    if (length(pkgs) == 0) return(NULL)
+    data.frame(
+      package = pkgs,
+      group = g,
+      available = vapply(pkgs, requireNamespace, logical(1), quietly = TRUE),
+      stringsAsFactors = FALSE
+    )
+  }))
+  rownames(report) <- NULL
 
-  # Safe loader: never tries to unload a namespace that's imported elsewhere
-  load_pkg <- function(pkg, type = "essential") {
-    # Already attached? Nothing to do.
-    if (paste0("package:", pkg) %in% search()) {
-      return(TRUE)
-    }
-    # Namespace available? Attach it. library() will NOT try to unload
-    # an existing namespace because we checked it isn't attached.
-    if (requireNamespace(pkg, quietly = TRUE)) {
-      ok <- tryCatch({
-        suppressPackageStartupMessages(
-          library(pkg, character.only = TRUE, quietly = TRUE)
-        )
-        TRUE
-      }, error = function(e) {
-        # Fallback: if attach fails (e.g. version conflict), try unload+reload
-        tryCatch({
-          unloadNamespace(pkg)
-          suppressPackageStartupMessages(
-            library(pkg, character.only = TRUE, quietly = TRUE)
-          )
-          TRUE
-        }, error = function(e2) {
-          warning(sprintf("Could not load '%s': %s", pkg, conditionMessage(e2)))
-          FALSE
-        })
-      })
-      return(ok)
-    } else {
-      if (type == "essential") {
-        warning(sprintf(
-          "Essential package '%s' not installed. Install with: install.packages('%s')",
-          pkg, pkg))
-      } else {
-        message(sprintf(
-          "Optional package '%s' not available. Some features may be limited.", pkg))
+  if (verbose) {
+    bar <- paste(rep("=", 60), collapse = "")
+    message(bar)
+    message("MicroFaceR - dependency check")
+    message(bar)
+
+    for (g in unique(report$group)) {
+      sub <- report[report$group == g, , drop = FALSE]
+      message(sprintf("\n[%s]  %d/%d available",
+                      g, sum(sub$available), nrow(sub)))
+      missing <- sub$package[!sub$available]
+      if (length(missing) > 0) {
+        message(sprintf("  missing: %s", paste(missing, collapse = ", ")))
       }
-      return(FALSE)
     }
-  }
 
-  message("\n", paste(rep("=", 60), collapse = ""))
-  message("MicroFaceR - Loading Packages")
-  message(paste(rep("=", 60), collapse = ""))
-
-  message("\n[Essential Packages]")
-  essential_status <- sapply(essential_packages, load_pkg, type = "essential")
-
-  # Ensure ggplot2 is attached before viz helpers that import it
-  if (!("package:ggplot2" %in% search()) && requireNamespace("ggplot2", quietly = TRUE)) {
-    suppressPackageStartupMessages(library(ggplot2, character.only = TRUE, quietly = TRUE))
-    essential_status["ggplot2"] <- TRUE
-  }
-
-  message("\n[Visualization Helpers]")
-  viz_status <- sapply(viz_packages, load_pkg, type = "optional")
-
-  if (include_optional) {
-    message("\n[Optional Packages (Advanced Features)]")
-    optional_status <- sapply(optional_packages, load_pkg, type = "optional")
-  }
-
-  message("\n", paste(rep("=", 60), collapse = ""))
-  message("Loading Complete!")
-  message(paste(rep("=", 60), collapse = ""))
-  message(sprintf("  Essential: %d/%d loaded", sum(essential_status), length(essential_packages)))
-  message(sprintf("  Visualization: %d/%d loaded", sum(viz_status), length(viz_packages)))
-  if (include_optional) {
-    message(sprintf("  Optional: %d/%d loaded", sum(optional_status), length(optional_packages)))
-  }
-
-  if (any(!essential_status)) {
-    missing <- essential_packages[!essential_status]
-    message("\nTo install missing essential packages, run:")
-    message(sprintf('  install.packages(c("%s"))', paste(missing, collapse = '", "')))
-  }
-
-  return(invisible(TRUE))
-}
-#' Load All Packages with Installation Option
-#'
-#' @description Load all required packages for MicroFaceR, with option to
-#' automatically install missing packages. This is slower than QuickLoad()
-#' but ensures all dependencies are available.
-#'
-#' @param install_missing Logical. Automatically install missing packages?
-#'   Default: FALSE
-#' @param include_optional Logical. Also load optional packages? Default: FALSE
-#'
-#' @return Invisibly returns TRUE if all required packages loaded successfully
-#' @export
-#'
-#' @examples
-#' \dontrun{
-#' # Load essential packages, prompt to install missing ones
-#' LoadPackages()
-#'
-#' # Auto-install missing packages
-#' LoadPackages(install_missing = TRUE)
-#' }
-LoadPackages <- function(install_missing = FALSE, include_optional = FALSE) {
-
-  # Define package categories
-  essential_packages <- c(
-    "ggplot2", "mclust", "uwot", "Rtsne", "readr"
-  )
-
-  viz_packages <- c(
-    "ggrepel", "patchwork", "RColorBrewer", "viridisLite"
-  )
-
-  optional_packages <- c(
-    "dplyr", "tidyr", "rstatix", "kernlab", "RANN", "irlba", "Matrix", "cluster"
-  )
-
-  all_packages <- essential_packages
-  if (include_optional) {
-    all_packages <- c(all_packages, viz_packages, optional_packages)
-  } else {
-    all_packages <- c(all_packages, viz_packages)
-  }
-
-  # Check which packages are missing
-  installed <- installed.packages()
-  missing_pkgs <- all_packages[!all_packages %in% rownames(installed)]
-
-  if (length(missing_pkgs) > 0) {
-    if (install_missing) {
-      message("Installing missing packages...")
-      install.packages(missing_pkgs)
+    missing_essential <- report$package[!report$available &
+                                          report$group %in% c("essential", "visualisation")]
+    if (length(missing_essential) > 0) {
+      message("\nMicroFaceR needs these to run its main workflow. Install them with:")
+      message(sprintf('  install.packages(c("%s"))',
+                      paste(missing_essential, collapse = '", "')))
     } else {
-      warning(sprintf("Missing packages: %s\nRun LoadPackages(install_missing = TRUE) to install.",
-                      paste(missing_pkgs, collapse = ", ")))
-      return(invisible(FALSE))
+      message("\nEverything the main workflow needs is installed.")
     }
+
+    missing_optional <- report$package[!report$available & report$group == "optional"]
+    if (length(missing_optional) > 0) {
+      message("\nOptional, needed only by specific features:")
+      message(sprintf('  install.packages(c("%s"))',
+                      paste(missing_optional, collapse = '", "')))
+    }
+    message("")
   }
 
-  # Load all packages
-  for (pkg in all_packages) {
-    library(pkg, character.only = TRUE)
-  }
+  invisible(report)
+}
 
-  message("All MicroFaceR packages loaded successfully!")
-  return(invisible(TRUE))
+
+#' Report which MicroFaceR dependencies are available
+#'
+#' @description Kept for backward compatibility. Calls
+#' \code{\link{CheckMicroFaceDependencies}}, which checks and reports but does
+#' not attach packages. See that function for why.
+#'
+#' @param include_optional Logical. Also check optional packages? Default: TRUE
+#'
+#' @return Invisibly, the data frame returned by
+#'   \code{\link{CheckMicroFaceDependencies}}.
+#' @export
+QuickLoad <- function(include_optional = TRUE) {
+  CheckMicroFaceDependencies(include_optional = include_optional, verbose = TRUE)
+}
+
+
+#' Report which MicroFaceR dependencies are available
+#'
+#' @description Kept for backward compatibility. Calls
+#' \code{\link{CheckMicroFaceDependencies}}.
+#'
+#' @details \code{install_missing} is accepted but ignored. Package code must
+#' not install into a user's library; the missing packages are listed instead,
+#' with the \code{install.packages()} call to run.
+#'
+#' @param install_missing Ignored, with a message. Run the printed
+#'   \code{install.packages()} call yourself.
+#' @param include_optional Logical. Also check optional packages? Default: FALSE
+#'
+#' @return Invisibly, the data frame returned by
+#'   \code{\link{CheckMicroFaceDependencies}}.
+#' @export
+LoadPackages <- function(install_missing = FALSE, include_optional = FALSE) {
+  if (isTRUE(install_missing)) {
+    message("[MicroFaceR] install_missing is ignored: MicroFaceR does not install ",
+            "packages into your library. Run the install.packages() call printed below.")
+  }
+  CheckMicroFaceDependencies(include_optional = include_optional, verbose = TRUE)
 }

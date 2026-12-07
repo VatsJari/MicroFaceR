@@ -24,15 +24,15 @@ FilterOutliers(
 
 \item{method}{Character. Outlier detection method. One of:
 \itemize{
-  \item \code{"mad"} — Median Absolute Deviation per feature (default).
+  \item \code{"mad"}  -  Median Absolute Deviation per feature (default).
     Flags cells exceeding \code{mad_threshold} MADs from the median.
     Robust to non-normal distributions.
-  \item \code{"iqr"} — Interquartile Range per feature. Flags cells
+  \item \code{"iqr"}  -  Interquartile Range per feature. Flags cells
     outside \code{iqr_multiplier} * IQR from Q1/Q3.
-  \item \code{"mahalanobis"} — Multivariate distance in PCA space.
+  \item \code{"mahalanobis"}  -  Multivariate distance in PCA space.
     Flags cells whose Mahalanobis distance exceeds a chi-squared
     threshold (\code{mahal_quantile}). Requires PCA to be run first.
-  \item \code{"combined"} — Voting across MAD, IQR, and Mahalanobis.
+  \item \code{"combined"}  -  Voting across MAD, IQR, and Mahalanobis.
     Flags cells identified as outliers by at least \code{min_votes}
     methods.
 }}
@@ -74,14 +74,14 @@ Default \code{TRUE}.}
 \value{
 A MicroFaceR object with:
   \itemize{
-    \item \code{$object$metadata$is_outlier} — logical flag per cell
-    \item \code{$object$metadata$outlier_method} — which method(s) flagged
+    \item \code{$object$metadata$is_outlier}  -  logical flag per cell
+    \item \code{$object$metadata$outlier_method}  -  which method(s) flagged
       the cell
-    \item \code{$object$metadata$outlier_n_features} — number of features
+    \item \code{$object$metadata$outlier_n_features}  -  number of features
       in which the cell was extreme (MAD/IQR methods)
     \item If \code{remove = TRUE}: \code{$object$assay} and
       \code{$object$metadata} are subset to non-outlier cells
-    \item \code{$outlier_summary} — a list with counts, percentages, and a
+    \item \code{$outlier_summary}  -  a list with counts, percentages, and a
       QC plot
   }
 }
@@ -97,13 +97,13 @@ This function should be applied **after** \code{CleanAssayMatrix()} and
 \details{
 \strong{Method recommendations:}
 \itemize{
-  \item Use \code{"mad"} as the default — it is robust to skewed
+  \item Use \code{"mad"} as the default  -  it is robust to skewed
     morphometry distributions and does not assume normality.
   \item Use \code{"iqr"} if you prefer a non-parametric box-plot-style
     approach with a more intuitive threshold.
   \item Use \code{"mahalanobis"} if you want multivariate outlier removal
     that accounts for feature correlations. PCA must be run first.
-  \item Use \code{"combined"} for the most conservative filtering —
+  \item Use \code{"combined"} for the most conservative filtering  - 
     only cells consistently identified across methods are removed.
 }
 

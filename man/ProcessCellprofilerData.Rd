@@ -36,7 +36,7 @@ ProcessCellprofilerData(
 
 \item{compute_features}{Compute derived morphological features? Default: TRUE}
 
-\item{scale_bar}{Conversion factor from pixels to microns (µm/pixel). Default: NULL}
+\item{scale_bar}{Conversion factor from pixels to microns (um/pixel). Default: NULL}
 
 \item{verbose}{Print progress messages? Default: TRUE}
 

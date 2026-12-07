@@ -13,15 +13,15 @@
 #'   \code{$object$metadata}).
 #' @param method Character. Outlier detection method. One of:
 #'   \itemize{
-#'     \item \code{"mad"} — Median Absolute Deviation per feature (default).
+#'     \item \code{"mad"}  -  Median Absolute Deviation per feature (default).
 #'       Flags cells exceeding \code{mad_threshold} MADs from the median.
 #'       Robust to non-normal distributions.
-#'     \item \code{"iqr"} — Interquartile Range per feature. Flags cells
+#'     \item \code{"iqr"}  -  Interquartile Range per feature. Flags cells
 #'       outside \code{iqr_multiplier} * IQR from Q1/Q3.
-#'     \item \code{"mahalanobis"} — Multivariate distance in PCA space.
+#'     \item \code{"mahalanobis"}  -  Multivariate distance in PCA space.
 #'       Flags cells whose Mahalanobis distance exceeds a chi-squared
 #'       threshold (\code{mahal_quantile}). Requires PCA to be run first.
-#'     \item \code{"combined"} — Voting across MAD, IQR, and Mahalanobis.
+#'     \item \code{"combined"}  -  Voting across MAD, IQR, and Mahalanobis.
 #'       Flags cells identified as outliers by at least \code{min_votes}
 #'       methods.
 #'   }
@@ -53,27 +53,27 @@
 #'
 #' @return A MicroFaceR object with:
 #'   \itemize{
-#'     \item \code{$object$metadata$is_outlier} — logical flag per cell
-#'     \item \code{$object$metadata$outlier_method} — which method(s) flagged
+#'     \item \code{$object$metadata$is_outlier}  -  logical flag per cell
+#'     \item \code{$object$metadata$outlier_method}  -  which method(s) flagged
 #'       the cell
-#'     \item \code{$object$metadata$outlier_n_features} — number of features
+#'     \item \code{$object$metadata$outlier_n_features}  -  number of features
 #'       in which the cell was extreme (MAD/IQR methods)
 #'     \item If \code{remove = TRUE}: \code{$object$assay} and
 #'       \code{$object$metadata} are subset to non-outlier cells
-#'     \item \code{$outlier_summary} — a list with counts, percentages, and a
+#'     \item \code{$outlier_summary}  -  a list with counts, percentages, and a
 #'       QC plot
 #'   }
 #'
 #' @details
 #' \strong{Method recommendations:}
 #' \itemize{
-#'   \item Use \code{"mad"} as the default — it is robust to skewed
+#'   \item Use \code{"mad"} as the default  -  it is robust to skewed
 #'     morphometry distributions and does not assume normality.
 #'   \item Use \code{"iqr"} if you prefer a non-parametric box-plot-style
 #'     approach with a more intuitive threshold.
 #'   \item Use \code{"mahalanobis"} if you want multivariate outlier removal
 #'     that accounts for feature correlations. PCA must be run first.
-#'   \item Use \code{"combined"} for the most conservative filtering —
+#'   \item Use \code{"combined"} for the most conservative filtering  - 
 #'     only cells consistently identified across methods are removed.
 #' }
 #'
@@ -126,7 +126,7 @@ FilterOutliers <- function(
     verbose             = TRUE
 ) {
 
-  # ── 0. Input validation ────────────────────────────────────────────────────
+  # -- 0. Input validation ----------------------------------------------------
   .fo_check_object(object)
 
   method <- match.arg(method, c("mad", "iqr", "mahalanobis", "combined"))
@@ -152,7 +152,7 @@ FilterOutliers <- function(
     ))
   }
 
-  # ── 1. Run selected method(s) ──────────────────────────────────────────────
+  # -- 1. Run selected method(s) ----------------------------------------------
   outlier_flags <- switch(
     method,
     "mad"         = .fo_mad(assay, mad_threshold, max_outlier_features, verbose),
@@ -180,12 +180,12 @@ FilterOutliers <- function(
     if (remove)  message(sprintf("[FilterOutliers] Removing %d cells from object.", n_outliers))
   }
 
-  # ── 2. Write flags to metadata ─────────────────────────────────────────────
+  # -- 2. Write flags to metadata ---------------------------------------------
   object$object$metadata$is_outlier         <- outlier_flags$is_outlier
   object$object$metadata$outlier_method     <- outlier_flags$outlier_method
   object$object$metadata$outlier_n_features <- outlier_flags$outlier_n_features
 
-  # ── 3. Optionally remove outlier cells ────────────────────────────────────
+  # -- 3. Optionally remove outlier cells ------------------------------------
   if (remove && n_outliers > 0) {
     keep_idx <- !outlier_flags$is_outlier
 
@@ -201,7 +201,7 @@ FilterOutliers <- function(
         warning(
           "object$object$data has a different number of rows than the assay (",
           nrow(object$object$data), " vs ", n_cells,
-          ") — skipping subsetting of $data. Check for row misalignment.",
+          ")  -  skipping subsetting of $data. Check for row misalignment.",
           call. = FALSE
         )
       }
@@ -216,7 +216,7 @@ FilterOutliers <- function(
         warning(
           "object$object$computed_features has a different number of rows than the assay (",
           nrow(object$object$computed_features), " vs ", n_cells,
-          ") — skipping subsetting of $computed_features. Check for row misalignment.",
+          ")  -  skipping subsetting of $computed_features. Check for row misalignment.",
           call. = FALSE
         )
       }
@@ -228,7 +228,7 @@ FilterOutliers <- function(
     if (verbose) message("[FilterOutliers] Note: PCA/UMAP/clustering results cleared (rerun after filtering).")
   }
 
-  # ── 4. Build QC summary & plot ─────────────────────────────────────────────
+  # -- 4. Build QC summary & plot ---------------------------------------------
   qc_plot <- .fo_plot(outlier_flags, method, n_cells, n_outliers, pct_removed, assay)
 
   object$outlier_summary <- list(
@@ -248,11 +248,11 @@ FilterOutliers <- function(
 }
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# ==============================================================================
 # INTERNAL HELPER FUNCTIONS
-# ══════════════════════════════════════════════════════════════════════════════
+# ==============================================================================
 
-# ── Validation ─────────────────────────────────────────────────────────────
+# -- Validation -------------------------------------------------------------
 .fo_check_object <- function(object) {
   if (!is.list(object))
     stop("'object' must be a MicroFaceR list object.", call. = FALSE)
@@ -263,7 +263,7 @@ FilterOutliers <- function(
 }
 
 
-# ── Helper: auto-select PCs explaining var_threshold variance ──────────────
+# -- Helper: auto-select PCs explaining var_threshold variance --------------
 .fo_select_pcs <- function(object, n_pcs, var_threshold) {
   embeddings <- object$reductions$pca$embeddings
   if (is.data.frame(embeddings)) embeddings <- as.matrix(embeddings)
@@ -281,7 +281,7 @@ FilterOutliers <- function(
 }
 
 
-# ── MAD method ─────────────────────────────────────────────────────────────
+# -- MAD method -------------------------------------------------------------
 #' @keywords internal
 .fo_mad <- function(assay, mad_threshold, max_outlier_features, verbose) {
   if (verbose) message("[FilterOutliers] Computing MAD scores across features...")
@@ -311,7 +311,7 @@ FilterOutliers <- function(
 }
 
 
-# ── IQR method ─────────────────────────────────────────────────────────────
+# -- IQR method -------------------------------------------------------------
 #' @keywords internal
 .fo_iqr <- function(assay, iqr_multiplier, max_outlier_features, verbose) {
   if (verbose) message("[FilterOutliers] Computing IQR bounds across features...")
@@ -341,7 +341,7 @@ FilterOutliers <- function(
 }
 
 
-# ── Mahalanobis method ─────────────────────────────────────────────────────
+# -- Mahalanobis method -----------------------------------------------------
 #' @keywords internal
 .fo_mahalanobis <- function(object, n_pcs, var_threshold, quantile_thresh, verbose) {
   if (verbose) message("[FilterOutliers] Computing Mahalanobis distances in PCA space...")
@@ -361,7 +361,7 @@ FilterOutliers <- function(
     cov_mat <- cov(pc_mat)
   }
 
-  # Mahalanobis distance — uses pre-computed inverse covariance (faster)
+  # Mahalanobis distance  -  uses pre-computed inverse covariance (faster)
   tryCatch({
     d2 <- mahalanobis(pc_mat, center = center, cov = cov_mat)
   }, error = function(e) {
@@ -385,7 +385,7 @@ FilterOutliers <- function(
 }
 
 
-# ── Combined voting method ─────────────────────────────────────────────────
+# -- Combined voting method -------------------------------------------------
 #' @keywords internal
 .fo_combined <- function(object, assay, mad_threshold, max_outlier_features,
                          iqr_multiplier, mahal_n_pcs, mahal_var_threshold,
@@ -430,18 +430,18 @@ FilterOutliers <- function(
 }
 
 
-# ── QC Plot ────────────────────────────────────────────────────────────────
+# -- QC Plot ----------------------------------------------------------------
 #' @keywords internal
 .fo_plot <- function(outlier_flags, method, n_cells, n_outliers, pct_removed, assay) {
 
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
-    warning("ggplot2 not available — skipping QC plot.", call. = FALSE)
+    warning("ggplot2 not available  -  skipping QC plot.", call. = FALSE)
     return(NULL)
   }
 
   status <- ifelse(outlier_flags$is_outlier, "Outlier", "Retained")
 
-  # ── Panel A: bar chart of retained vs outlier ──
+  # -- Panel A: bar chart of retained vs outlier --
   bar_df <- data.frame(
     Status = c("Retained", "Outlier"),
     Count  = c(n_cells - n_outliers, n_outliers),
@@ -461,7 +461,7 @@ FilterOutliers <- function(
     ggplot2::theme(legend.position = "none",
                    plot.title = ggplot2::element_text(face = "bold"))
 
-  # ── Panel B: distribution of outlier_n_features ──
+  # -- Panel B: distribution of outlier_n_features --
   feat_df <- data.frame(
     n_features = outlier_flags$outlier_n_features,
     Status     = status
@@ -480,7 +480,7 @@ FilterOutliers <- function(
     ggplot2::theme(plot.title = ggplot2::element_text(face = "bold"),
                    legend.position = "right")
 
-  # ── Panel C: top 6 most variable features — violin / jitter ──
+  # -- Panel C: top 6 most variable features  -  violin / jitter --
   # Pick top 6 features by variance to show outlier spread
   mat      <- as.matrix(assay)
   top_vars <- order(matrixStats::colVars(mat, na.rm = TRUE), decreasing = TRUE)[1:min(6, ncol(mat))]
@@ -513,11 +513,11 @@ FilterOutliers <- function(
                    axis.text.x  = ggplot2::element_text(angle = 30, hjust = 1),
                    legend.position = "right")
 
-  # ── Combine panels ──
+  # -- Combine panels --
   if (requireNamespace("patchwork", quietly = TRUE)) {
     combined <- (p_bar | p_feat) / p_violin +
       patchwork::plot_annotation(
-        title    = sprintf("FilterOutliers QC — method: '%s'", method),
+        title    = sprintf("FilterOutliers QC  -  method: '%s'", method),
         subtitle = sprintf(
           "%d cells total | %d outliers flagged (%.2f%%) | %d retained",
           n_cells, n_outliers, pct_removed, n_cells - n_outliers

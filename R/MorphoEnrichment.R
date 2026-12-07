@@ -12,7 +12,7 @@
 #' @param heatmap_colors Color palette for heatmap (vector of 3 colors).
 #' @param heatmap_title Custom heatmap title.
 #' @param show_heatmap Logical. Display heatmap? Default: TRUE.
-#' @param top_n_heatmap Integer. Number of top features to show. If NULL, shows all significant (≤100) or top 50 by variance.
+#' @param top_n_heatmap Integer. Number of top features to show. If NULL, shows all significant (<=100) or top 50 by variance.
 #' @param top_per_group Logical. If TRUE (default), selects top N features per group (by absolute enrichment). If FALSE, selects top N globally by p-value.
 #' @param verbose Logical. Print progress? Default: TRUE.
 #' @return A list with enrichment results.
@@ -107,7 +107,7 @@ MorphoEnrichment <- function(microface_obj,
   enrichment_matrix <- as.matrix(enrichment_matrix[, -1, drop = FALSE])
 
   if (verbose) {
-    cat(sprintf("  Enrichment matrix: %d groups × %d features\n",
+    cat(sprintf("  Enrichment matrix: %d groups x %d features\n",
                 nrow(enrichment_matrix), ncol(enrichment_matrix)))
   }
 
@@ -120,6 +120,19 @@ MorphoEnrichment <- function(microface_obj,
     method = test_method,
     stringsAsFactors = FALSE
   )
+
+  # wilcox.test compares exactly two groups. Check once, before the loop, rather
+  # than failing per feature.
+  if (test_method == "wilcox.test") {
+    n_groups <- length(unique(stats::na.omit(df$Group)))
+    if (n_groups != 2) {
+      stop(sprintf(
+        paste0("test_method = 'wilcox.test' compares exactly two groups, but Group has %d level(s). ",
+               "Use test_method = 'kruskal.test' for three or more groups."),
+        n_groups
+      ))
+    }
+  }
 
   for (i in seq_len(ncol(feature_data_scaled))) {
     feature_name <- colnames(feature_data_scaled)[i]
@@ -137,7 +150,11 @@ MorphoEnrichment <- function(microface_obj,
         stat_results$p_value[i] <- res$`Pr(>F)`[1]
       }
     } else if (test_method == "wilcox.test") {
-      res <- tryCatch(kruskal.test(feature_values ~ df$Group), error = function(e) NULL)
+      # This branch used to call kruskal.test() while labelling the result
+      # "wilcox.test" in stat_results$method, so every reported Wilcoxon test was
+      # in fact a Kruskal-Wallis test. It now runs the test that was requested.
+      res <- tryCatch(stats::wilcox.test(feature_values ~ df$Group),
+                      error = function(e) NULL)
       if (!is.null(res)) {
         stat_results$statistic[i] <- res$statistic
         stat_results$p_value[i] <- res$p.value

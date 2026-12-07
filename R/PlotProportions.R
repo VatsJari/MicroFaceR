@@ -95,12 +95,20 @@ PlotProportions <- function(microface_obj,
   if (show_percentages && position == "fill") {
     # Compute label positions (cumulative sum per x group)
     plot_data <- plot_data[order(plot_data[[x]], plot_data[[fill]]), ]
-    plot_data <- plot_data %>%
-      dplyr::group_by(.data[[x]]) %>%
-      dplyr::mutate(
-        label_pos = cumsum(Proportion) - Proportion / 2,
-        label = ifelse(Proportion > 0.05, paste0(round(Proportion * 100), "%"), "")
-      )
+
+    # Cumulative label position within each x group, in base R. This used
+    # dplyr::group_by() piped with %>%; neither dplyr nor magrittr was declared
+    # as a dependency, so the function crashed on a clean install.
+    plot_data$label_pos <- stats::ave(
+      plot_data$Proportion,
+      plot_data[[x]],
+      FUN = function(v) cumsum(v) - v / 2
+    )
+    plot_data$label <- ifelse(
+      plot_data$Proportion > 0.05,
+      paste0(round(plot_data$Proportion * 100), "%"),
+      ""
+    )
 
     p <- p + ggplot2::geom_text(
       data = plot_data,

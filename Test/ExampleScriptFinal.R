@@ -15,6 +15,13 @@
 
 library(MicroFaceR)
 
+# Install devtools if not already installed
+if (!require("devtools")) install.packages("devtools")
+
+# Install MicroFaceR
+devtools::install_github("VatsJari/MicroFaceR")
+
+
 # Step 0: Load required packages (fast mode)
 QuickLoad()
 

@@ -68,13 +68,13 @@ PlotImageSpatial <- function(microface_obj,
   if (!is.null(image_width) && !is.null(image_height)) {
     img_width <- image_width
     img_height <- image_height
-    if (verbose) message("Using user-provided image dimensions: ", img_width, " × ", img_height)
+    if (verbose) message("Using user-provided image dimensions: ", img_width, " x ", img_height)
   }
   # 2. Stored in object (from import)
   else if (!is.null(microface_obj$images$width) && !is.null(microface_obj$images$height)) {
     img_width <- microface_obj$images$width
     img_height <- microface_obj$images$height
-    if (verbose) message("Using stored image dimensions: ", img_width, " × ", img_height)
+    if (verbose) message("Using stored image dimensions: ", img_width, " x ", img_height)
   }
   # 3. Read image file to get dimensions
   else if (!is.null(image_path) && file.exists(image_path)) {
@@ -118,7 +118,7 @@ PlotImageSpatial <- function(microface_obj,
     } else {
       warning(sprintf("Unsupported image format: %s. Plotting without image.", ext))
     }
-    if (verbose) message("Read image: ", img_width, " × ", img_height, " pixels")
+    if (verbose) message("Read image: ", img_width, " x ", img_height, " pixels")
   }
 
   # If still no dimensions, fallback to point ranges
